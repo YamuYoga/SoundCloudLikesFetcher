@@ -15,35 +15,73 @@ Fetches your last *N* liked tracks from SoundCloud, stores them in a CSV table, 
 
 ## Setup
 
-1. Requires Python 3.8+ and `requests`:
+1. Requires Python 3.8+ and `requests`. In PowerShell or cmd:
 
-   ```bash
+   ```powershell
    pip install requests
    ```
 
-2. Get SoundCloud credentials. Register an app at <https://soundcloud.com/you/apps> (you need an account with API access). Then pick one option:
+2. Get SoundCloud credentials. Register an app at <https://soundcloud.com/you/apps> (you need an account with API access). Then pick one option.
 
-   **A. Your own likes (recommended)**: obtain a user OAuth access token for your account and export it:
+   The credentials are passed to the script as **environment variables**. These are named settings that live only in the terminal window where you set them, so the secret never ends up in the code or in git. Set them in the same window where you run the script.
 
-   ```bash
-   export SOUNDCLOUD_ACCESS_TOKEN="your-user-token"
+   **A. Your own likes (recommended)**: obtain a user OAuth access token for your account and set it.
+
+   PowerShell:
+
+   ```powershell
+   $env:SOUNDCLOUD_ACCESS_TOKEN="your-user-token"
    ```
 
-   **B. A public profile**: use your app's client ID and secret (client-credentials flow) and pass the profile URL:
+   cmd:
 
-   ```bash
-   export SOUNDCLOUD_CLIENT_ID="your-client-id"
-   export SOUNDCLOUD_CLIENT_SECRET="your-client-secret"
+   ```bat
+   set SOUNDCLOUD_ACCESS_TOKEN=your-user-token
    ```
+
+   Replace `your-user-token` with your real token. In cmd, don't add quotes, because they would become part of the value.
+
+   **B. A public profile**: use your app's client ID and secret (client-credentials flow) and pass the profile URL when you run the script.
+
+   PowerShell:
+
+   ```powershell
+   $env:SOUNDCLOUD_CLIENT_ID="your-client-id"
+   $env:SOUNDCLOUD_CLIENT_SECRET="your-client-secret"
+   ```
+
+   cmd:
+
+   ```bat
+   set SOUNDCLOUD_CLIENT_ID=your-client-id
+   set SOUNDCLOUD_CLIENT_SECRET=your-client-secret
+   ```
+
+   Notes on environment variables:
+   - They last only for that terminal window. If you close it or open a new one, set them again.
+   - A different window or an IDE won't see them.
+   - Treat the token like a password. Don't paste it into chat, commits or screenshots.
+   - On macOS/Linux, use `export SOUNDCLOUD_ACCESS_TOKEN="your-user-token"` instead.
 
 3. Deezer needs no key or login.
 
 ## Usage
 
-```bash
-python soundcloud_likes.py -n 50                          # option A
-python soundcloud_likes.py -n 50 --profile https://soundcloud.com/<you>   # option B
+In the same terminal where you set the variables:
+
+```powershell
+python soundcloud_likes.py -n 50
 ```
+
+For option B, add your profile URL:
+
+```powershell
+python soundcloud_likes.py -n 50 --profile https://soundcloud.com/<you>
+```
+
+If `python` isn't found on Windows, try `py soundcloud_likes.py -n 50`.
+
+The result is written to `likes.csv` in the current folder. It opens directly in Excel.
 
 Options:
 
