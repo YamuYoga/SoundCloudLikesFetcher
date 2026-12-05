@@ -1,3 +1,5 @@
 __pycache__/
 likes.csv
 likes_cache.json
+soundcloud_token.json
+soundcloud_token.json.tmp

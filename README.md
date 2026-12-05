@@ -21,27 +21,13 @@ Fetches your last *N* liked tracks from SoundCloud, stores them in a CSV table, 
    pip install requests
    ```
 
-2. Get SoundCloud credentials. Register an app at <https://soundcloud.com/you/apps> (you need an account with API access). Then pick one option.
+2. Get SoundCloud credentials. Register an app at <https://soundcloud.com/you/apps> (you need an account with API access). In the app settings, add this **redirect URI** exactly:
+
+   ```
+   http://localhost:8080/callback
+   ```
 
    The credentials are passed to the script as **environment variables**. These are named settings that live only in the terminal window where you set them, so the secret never ends up in the code or in git. Set them in the same window where you run the script.
-
-   **A. Your own likes (recommended)**: obtain a user OAuth access token for your account and set it.
-
-   PowerShell:
-
-   ```powershell
-   $env:SOUNDCLOUD_ACCESS_TOKEN="your-user-token"
-   ```
-
-   cmd:
-
-   ```bat
-   set SOUNDCLOUD_ACCESS_TOKEN=your-user-token
-   ```
-
-   Replace `your-user-token` with your real token. In cmd, don't add quotes, because they would become part of the value.
-
-   **B. A public profile**: use your app's client ID and secret (client-credentials flow) and pass the profile URL when you run the script.
 
    PowerShell:
 
@@ -57,23 +43,39 @@ Fetches your last *N* liked tracks from SoundCloud, stores them in a CSV table, 
    set SOUNDCLOUD_CLIENT_SECRET=your-client-secret
    ```
 
+   In cmd, don't add quotes, because they would become part of the value.
+
    Notes on environment variables:
    - They last only for that terminal window. If you close it or open a new one, set them again.
    - A different window or an IDE won't see them.
-   - Treat the token like a password. Don't paste it into chat, commits or screenshots.
-   - On macOS/Linux, use `export SOUNDCLOUD_ACCESS_TOKEN="your-user-token"` instead.
+   - Treat the secret like a password. Don't paste it into chat, commits or screenshots.
+   - On macOS/Linux, use `export SOUNDCLOUD_CLIENT_ID="your-client-id"` instead.
 
-3. Deezer needs no key or login.
+3. **Log in once (for your own likes)**:
+
+   ```powershell
+   python soundcloud_likes.py auth
+   ```
+
+   Your browser opens SoundCloud's login page. After you approve, the script saves your tokens to `soundcloud_token.json` in the current folder. Later runs refresh the access token automatically (it expires after about an hour), so you don't need to log in again unless the saved login stops working. Keep `soundcloud_token.json` private; it's already in `.gitignore`.
+
+   - If port 8080 is taken, register a different redirect URI (for example `http://localhost:8765/callback`) and pass it with `--redirect-uri`, or set `SOUNDCLOUD_REDIRECT_URI`. It must match the registered one exactly.
+   - If the browser doesn't open, copy the URL the script prints. Use `--no-browser` to only print it.
+   - You can still paste a token in `SOUNDCLOUD_ACCESS_TOKEN` instead; it takes priority over the saved login, but isn't refreshed.
+
+   **Alternative: a public profile without logging in.** With only the client ID and secret set, pass the profile URL when you run the script (client-credentials flow, see Usage).
+
+4. Deezer needs no key or login.
 
 ## Usage
 
-In the same terminal where you set the variables:
+In the same terminal where you set the variables (after `auth`):
 
 ```powershell
 python soundcloud_likes.py -n 50
 ```
 
-For option B, add your profile URL:
+For a public profile without logging in, add the profile URL:
 
 ```powershell
 python soundcloud_likes.py -n 50 --profile https://soundcloud.com/<you>
@@ -88,7 +90,8 @@ Options:
 | Flag | Default | Description |
 | --- | --- | --- |
 | `-n` | 50 | Number of most recent likes |
-| `--profile URL` | none | Profile URL, required for option B |
+| `--profile URL` | none | Profile URL, for the client-credentials mode |
+| `--token-file` | `soundcloud_token.json` | Saved login written by `auth` |
 | `--out` | `likes.csv` | Output CSV |
 | `--cache` | `likes_cache.json` | Cache file |
 | `--no-deezer` | off | Skip the Deezer lookup |
@@ -111,6 +114,8 @@ SoundCloud titles are often `Artist - Track`. The script tries that split, then 
 
 ## Troubleshooting
 
-- **401/403 from SoundCloud**: the token is invalid or expired. If it persists, change `OAuth` to `Bearer` in `sc_headers()`, as SoundCloud's newer API docs may expect that.
+- **"The saved login is no longer valid"**: run `python soundcloud_likes.py auth` again. This happens if the refresh token was revoked or already used (each one works only once).
+- **401/403 from SoundCloud**: with a pasted `SOUNDCLOUD_ACCESS_TOKEN`, the token is invalid or expired; switch to `auth`. SoundCloud's docs use the `Authorization: OAuth <token>` header, which the script sends.
+- **`redirect_uri` mismatch on the login page**: the redirect URI registered for your app must equal the one the script uses, character for character.
 - **`download_url` doesn't download**: SoundCloud may require your token or client ID appended to the URL.
 - **Wrong or missing Deezer matches**: lower `--min-score` for more matches (with more false positives), and check `match_score` in the CSV.
