@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fetch your last N SoundCloud likes and look each one up on Deezer.
 
-Output: a CSV table (default likes.csv) with
+Output: a CSV table (default likes.csv), plus the same list as a web page with
+clickable links (likes.html). The CSV columns are
     sc_id, title, artist, year, download_url, buy_url, sc_url,
     deezer_status, deezer_id, deezer_artist, deezer_title, deezer_url, match_score
 
@@ -33,6 +34,7 @@ import base64
 import csv
 import difflib
 import hashlib
+import html
 import http.server
 import json
 import os
@@ -490,11 +492,70 @@ def save_cache(path, cache):
     tmp.replace(path)
 
 
-def write_csv(path, rows):
+def windows_separators():
+    """Return (list separator, decimal symbol) from the Windows region settings.
+
+    Excel splits CSV columns on these settings, e.g. ";" and "," on German
+    systems. Elsewhere, or if they can't be read, return ",", "."."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\International") as key:
+            delimiter = winreg.QueryValueEx(key, "sList")[0]
+            decimal = winreg.QueryValueEx(key, "sDecimal")[0]
+    except (ImportError, OSError):
+        return ",", "."
+    if len(delimiter) != 1:
+        delimiter = ","
+    return delimiter, decimal
+
+
+def write_csv(path, rows, delimiter=",", decimal="."):
     with open(path, "w", newline="", encoding="utf-8-sig") as f:  # BOM: Excel-friendly
-        w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore")
+        w = csv.DictWriter(f, fieldnames=CSV_FIELDS, extrasaction="ignore",
+                           delimiter=delimiter)
         w.writeheader()
-        w.writerows(rows)
+        for row in rows:
+            if decimal == "," and row.get("match_score") not in (None, ""):
+                row = {**row, "match_score": str(row["match_score"]).replace(".", ",")}
+            w.writerow(row)
+
+
+def html_link(url, label):
+    """An <a> tag for a web URL, or "" for anything else."""
+    url = str(url or "")
+    if not url.lower().startswith(("http://", "https://")):
+        return ""
+    return (f'<a href="{html.escape(url)}" target="_blank" rel="noopener noreferrer">'
+            f'{html.escape(label)}</a>')
+
+
+def write_html(path, rows):
+    """Write the rows as a web page with one column per link."""
+    lines = []
+    for row in rows:
+        # download_url is an API address that needs a token, so a browser can't
+        # open it. Link to the track page, which has SoundCloud's download button.
+        download = html_link(row.get("sc_url"), "Download") if row.get("download_url") else ""
+        cells = [
+            html.escape(str(row.get("artist", ""))),
+            html.escape(str(row.get("title", ""))),
+            html.escape(str(row.get("year", ""))),
+            html_link(row.get("sc_url"), "SoundCloud"),
+            download,
+            html_link(row.get("buy_url"), "Buy"),
+            html_link(row.get("deezer_url"), "Deezer"),
+        ]
+        lines.append("<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>")
+    headings = ("Artist", "Title", "Year", "SoundCloud", "Download", "Buy", "Deezer")
+    Path(path).write_text(
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
+        "<title>SoundCloud likes</title>\n"
+        "<style>body{font-family:sans-serif}table{border-collapse:collapse}"
+        "th,td{border:1px solid #ccc;padding:4px 10px;text-align:left}</style>\n"
+        "</head><body><table>\n"
+        "<tr>" + "".join(f"<th>{h}</th>" for h in headings) + "</tr>\n"
+        + "\n".join(lines) + "\n</table></body></html>\n",
+        encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
@@ -543,6 +604,9 @@ def main():
     ap.add_argument("-n", type=int, default=50, help="number of most recent likes (default 50)")
     ap.add_argument("--profile", help="SoundCloud profile URL (needed when using client credentials)")
     ap.add_argument("--out", default="likes.csv")
+    ap.add_argument("--delimiter",
+                    help="CSV column separator, one character "
+                         "(default: the Windows list separator, otherwise a comma)")
     ap.add_argument("--cache", default="likes_cache.json")
     ap.add_argument("--token-file", default=DEFAULT_TOKEN_FILE,
                     help=f"saved login from 'auth' (default {DEFAULT_TOKEN_FILE})")
@@ -555,6 +619,11 @@ def main():
 
     if args.n < 1:
         sys.exit("-n must be >= 1")
+    delimiter, decimal = windows_separators()
+    if args.delimiter is not None:
+        if len(args.delimiter) != 1 or args.delimiter in '"\r\n':
+            sys.exit("--delimiter must be a single character, for example ; or ,")
+        delimiter = args.delimiter
 
     try:
         auth = pick_auth(args)
@@ -598,10 +667,15 @@ def main():
         rows.append(row)
 
     save_cache(cache_path, cache)
-    write_csv(args.out, rows)
+    write_csv(args.out, rows, delimiter, decimal)
+    html_path = Path(args.out).with_suffix(".html")
+    if html_path == Path(args.out):  # --out likes.html: don't overwrite the CSV
+        html_path = Path(args.out + ".html")
+    write_html(html_path, rows)
 
     found = sum(r.get("deezer_status") == FOUND for r in rows)
     print(f"\nWrote {len(rows)} rows to {args.out}")
+    print(f"Clickable list: {html_path}")
     if not args.no_deezer:
         print(f"Deezer: {found} found, {searched} newly searched, "
               f"{len(rows) - searched} served from cache/skipped.")

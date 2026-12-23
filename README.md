@@ -83,7 +83,12 @@ python soundcloud_likes.py -n 50 --profile https://soundcloud.com/<you>
 
 If `python` isn't found on Windows, try `py soundcloud_likes.py -n 50`.
 
-The result is written to `likes.csv` in the current folder. It opens directly in Excel.
+Two files are written to the current folder:
+
+- `likes.html`: open it in your browser to click the links. Each link has its own column.
+- `likes.csv`: the full table for Excel. On Windows it uses your region's list separator (for example `;` on German systems), so Excel splits it into columns when you double-click it. Use `--delimiter` to choose another one.
+
+The `download_url` in the CSV is a SoundCloud API address that needs a login token, so it doesn't work when pasted into a browser. The "Download" link in `likes.html` opens the track's SoundCloud page instead, where you can use the download button.
 
 Options:
 
@@ -92,7 +97,8 @@ Options:
 | `-n` | 50 | Number of most recent likes |
 | `--profile URL` | none | Profile URL, for the client-credentials mode |
 | `--token-file` | `soundcloud_token.json` | Saved login written by `auth` |
-| `--out` | `likes.csv` | Output CSV |
+| `--out` | `likes.csv` | Output CSV; the web page gets the same name ending in `.html` |
+| `--delimiter` | Windows list separator, else `,` | CSV column separator |
 | `--cache` | `likes_cache.json` | Cache file |
 | `--no-deezer` | off | Skip the Deezer lookup |
 | `--retry-missing` | off | Search `not_found` tracks again |
